@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OX 서바이벌</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 퀴즈 쇼 무대: 짙은 남색 무대 + O(파랑)·X(빨강) 두 색만 강하게. */
+:root {
+  color-scheme: light;
+  --stage: #141d3b; --stage-2: #22305e; --paper: #ffffff; --bg: #eef0f6;
+  --ink: #161b2e; --ink-soft: #5a6078; --line: #d3d7e4;
+  --o: #2266e0; --o-soft: #e2ecff; --x: #e0392f; --x-soft: #ffe4e1;
+  --gold: #f4b324; --ok: #22834f;
+  --font-display: "Do Hyeon", "Black Han Sans", "Malgun Gothic", sans-serif;
+  --font-body: "IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.55; padding: 12px 12px 40px; }
+body.hostmode { background: var(--stage); color: #fff; }
+.wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+body.hostmode .wrap { max-width: 1500px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: clamp(40px, 8vw, 64px); } h2 { font-size: clamp(24px, 4.4vw, 32px); } h3 { font-size: 21px; }
+p { margin: 0; }
+button { font: inherit; cursor: pointer; color: inherit; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.card { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 18px clamp(14px, 3vw, 26px); }
+.eyebrow { font-size: 13.5px; font-weight: 700; color: var(--stage-2); letter-spacing: .04em; }
+.note { font-size: 14px; color: var(--ink-soft); }
+.btn { border: 2px solid var(--stage); background: var(--stage); color: #fff; border-radius: 10px; padding: 11px 20px; font-weight: 700; }
+.btn:hover:not(:disabled) { background: var(--stage-2); }
+.btn.ghost { background: transparent; color: var(--stage); } .btn.ghost:hover:not(:disabled) { background: #e4e7f2; }
+.btn.gold { background: var(--gold); border-color: #b47f08; color: #3a2900; } .btn.gold:hover:not(:disabled) { background: #f7c54f; }
+.btn.light { background: #fff; color: var(--stage); border-color: #fff; } .btn.light:hover:not(:disabled) { background: #e4e7f2; }
+.btn.line { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); } .btn.line:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+input { font: inherit; font-size: 20px; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 9px; background: #fff; color: var(--ink); width: 100%; }
+.pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; background: #e3e6ef; color: var(--ink-soft); }
+.pill.on { background: #dff2e6; color: var(--ok); } .pill.off { background: var(--x-soft); color: var(--x); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 3px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 7px 14px; font-weight: 700; }
+.chip[aria-pressed="true"] { background: var(--stage); border-color: var(--stage); color: #fff; }
+.toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--stage); color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 700; z-index: 40; max-width: 92vw; text-align: center; }
+.hero { background: linear-gradient(150deg, var(--stage), var(--stage-2)); color: #fff; border: 0; display: grid; gap: 12px; }
+.hero .eyebrow { color: #c7cff2; } .hero p { color: #e5e9fb; }
+.ox-logo { display: flex; gap: 10px; align-items: center; }
+.ox-logo span { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-display); font-size: 46px; color: #fff; }
+.how { background: #f3f4f9; border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; }
+.how b { font-family: var(--font-display); font-weight: 400; font-size: 20px; color: var(--stage); }
+.how span { font-size: 14.5px; color: var(--ink-soft); }
+
+/* 문장 카드 */
+.stmt { background: var(--paper); color: var(--ink); border-radius: 18px; padding: 24px clamp(16px, 4vw, 40px); display: grid; gap: 10px; border-top: 10px solid var(--gold); }
+.stmt .qtext { font-size: clamp(22px, 3.2vw, 44px); font-weight: 700; line-height: 1.45; text-wrap: pretty; }
+body:not(.hostmode) .stmt .qtext { font-size: clamp(20px, 5.4vw, 26px); }
+.timebar { height: 14px; background: #e3e6ef; border-radius: 99px; overflow: hidden; }
+.timebar i { display: block; height: 100%; background: var(--gold); transition: width .25s linear; }
+.timebar.low i { background: var(--x); }
+
+/* 학생 O·X 버튼 */
+.oxbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.oxb { border: 0; border-radius: 22px; min-height: min(40vw, 230px); display: grid; place-items: center; font-family: var(--font-display); font-size: min(30vw, 170px); line-height: 1; color: #fff; box-shadow: 0 8px 0 rgba(0,0,0,.18); transition: transform .08s; }
+.oxb:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 3px 0 rgba(0,0,0,.18); }
+.oxb.o { background: var(--o); } .oxb.x { background: var(--x); }
+.oxb[aria-pressed="true"] { outline: 8px solid var(--gold); outline-offset: -8px; }
+.oxb:disabled { opacity: .35; cursor: default; }
+.oxb:disabled[aria-pressed="true"] { opacity: 1; }
+.sbar { background: var(--stage); color: #fff; border-radius: 12px; padding: 9px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; }
+.sbar b { font-family: var(--font-display); font-size: 21px; font-weight: 400; }
+.status { border-radius: 12px; padding: 12px 16px; font-weight: 700; text-align: center; font-size: 18px; }
+.status.alive { background: #dff2e6; color: #17603a; }
+.status.out { background: #ececf2; color: var(--ink-soft); }
+.result { border-radius: 16px; padding: 18px; display: grid; gap: 8px; text-align: center; }
+.result.good { background: #dff2e6; color: #17603a; } .result.bad { background: var(--x-soft); color: #a52a22; }
+.result b { font-family: var(--font-display); font-weight: 400; font-size: 40px; }
+.explain { background: #f3f4f9; border-radius: 10px; padding: 10px 14px; font-size: 16px; text-align: left; color: var(--ink); }
+
+/* 선생님 화면 */
+.host-top { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: center; }
+.room-code { font-family: var(--font-display); font-size: clamp(60px, 8vw, 110px); line-height: 1; color: var(--stage); letter-spacing: .06em; }
+.qr { background: #fff; padding: 10px; border-radius: 12px; border: 1px solid var(--line); }
+.qr img, .qr canvas { display: block; width: 210px; height: 210px; }
+.names { display: flex; flex-wrap: wrap; gap: 6px; }
+.names span { background: #eef0f6; border-radius: 8px; padding: 3px 10px; font-weight: 700; font-size: 15px; }
+.names span.out { background: #f1f1f4; color: #a3a7b8; text-decoration: line-through; }
+.hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.hud div { background: rgba(255,255,255,.08); border-radius: 12px; padding: 8px 14px; }
+.hud span { font-size: 13px; color: #c7cff2; display: block; }
+.hud b { font-family: var(--font-display); font-weight: 400; font-size: 40px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.big-ans { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.side { border-radius: 18px; padding: 16px; display: grid; justify-items: center; gap: 6px; background: rgba(255,255,255,.08); border: 4px solid transparent; }
+.side .mark { font-family: var(--font-display); font-size: 120px; line-height: 1; }
+.side.o .mark { color: #7fa9ff; } .side.x .mark { color: #ff8d84; }
+.side.win { background: #fff; color: var(--ink); border-color: var(--gold); }
+.side.win.o .mark { color: var(--o); } .side.win.x .mark { color: var(--x); }
+.side .n { font-family: var(--font-display); font-size: 30px; }
+.banner { text-align: center; font-family: var(--font-display); font-size: clamp(26px, 3vw, 40px); color: var(--gold); }
+.rate { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rate li { display: grid; grid-template-columns: 36px 1fr 70px; gap: 10px; align-items: center; background: #f3f4f9; border-radius: 10px; padding: 8px 12px; }
+.rate .bar { height: 10px; background: #e1e3ec; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+.rate .bar i { display: block; height: 100%; }
+.rate .pct { font-family: var(--font-display); font-size: 24px; text-align: right; }
+.winners { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.winners span { background: var(--gold); color: #3a2900; border-radius: 12px; padding: 8px 18px; font-family: var(--font-display); font-size: 30px; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 20; }
+.confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+@keyframes pop { from { transform: scale(.9); opacity: 0; } }
+.pop { animation: pop .25s ease-out; }
+@media (max-width: 800px) { .host-top { grid-template-columns: 1fr; } .hud { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app" aria-live="polite"></main>
+<div id="fx"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+/* OX 문제 은행 — 비상교육 중학교 사회①(강창숙 외) Ⅶ~Ⅻ단원
+   [단원, 세부 단원, 문장, 정답(true=O / false=X), 해설]
+   문장은 교과서 본문과 문제은행의 반복 출제 개념·오답 함정을 참고해 새로 쓴 것입니다. */
+const UNITS = {
+  7: "Ⅶ. 인간과 사회생활", 8: "Ⅷ. 다양한 문화의 이해", 9: "Ⅸ. 민주주의와 시민",
+  10: "Ⅹ. 정치과정과 시민 참여", 11: "Ⅺ. 일상생활과 법", 12: "Ⅻ. 인권과 기본권",
+};
+const SUBS = {
+  "7-1": "사회화와 자아 정체성", "7-2": "사회적 지위와 역할", "7-3": "우리 사회의 갈등과 차별",
+  "8-1": "문화의 의미와 특징", "8-2": "미디어와 문화", "8-3": "문화를 이해하는 태도",
+  "9-1": "정치와 민주주의", "9-2": "민주주의의 발전", "9-3": "민주주의의 발전 과제",
+  "10-1": "선거와 민주 정치", "10-2": "정치 주체와 정치과정", "10-3": "지방 자치와 시민 참여",
+  "11-1": "법의 의미와 목적", "11-2": "법의 종류와 사회법", "11-3": "재판과 공정한 재판",
+  "12-1": "인권의 의미", "12-2": "기본권과 기본권 제한", "12-3": "인권 침해 구제와 근로자의 권리",
+};
+const OB = [
+/* ───── Ⅶ ───── */
+[7,"7-1","사회화는 어린 시절에 끝나며, 어른이 되면 더 이상 일어나지 않는다.",false,"사회화는 태어나서 죽을 때까지 일생에 걸쳐 이루어집니다. 노년기에도 새로운 지식을 익히며 사회화가 계속됩니다."],
+[7,"7-1","배가 고프면 밥을 먹고 싶어지는 것은 사회화를 통해 배운 행동이다.",false,"배고픔·졸음·재채기는 타고난 본능입니다. 수저 사용·인사·줄서기처럼 배워서 익힌 행동이 사회화의 결과입니다."],
+[7,"7-1","사회화의 내용과 방식은 사회마다 다르게 나타난다.",true,"사회마다 언어·규범·가치관이 다르므로 사회화의 내용과 방식도 다릅니다. 같은 쌍둥이도 다른 나라에서 자라면 다르게 사회화됩니다."],
+[7,"7-1","청소년기에는 주로 학교에서 체계적인 지식과 규범을 배운다.",true,"청소년기에는 학교가 중요한 사회화 기관으로, 체계적인 지식과 규범을 배우고 자아 정체성을 형성합니다."],
+[7,"7-1","무인 단말기(키오스크) 사용법을 새로 배우는 어르신의 사례는 재사회화에 해당한다.",true,"사회 변화에 적응하려고 새로운 지식과 기술을 배우는 것을 재사회화라고 합니다."],
+[7,"7-1","자아 정체성은 한번 형성되면 평생 변하지 않는다.",false,"자아 정체성은 경험과 성찰을 통해 계속 변하고 발전할 수 있습니다."],
+[7,"7-1","오늘날에는 미디어가 사회화에 미치는 영향이 점점 커지고 있다.",true,"가정·또래 집단·학교·직장과 함께 미디어도 중요한 사회화 기관이며, 그 영향력이 커지고 있습니다."],
+[7,"7-1","사회화를 통해 사회는 규범과 가치를 다음 세대에 전달하며 유지·발전한다.",true,"사회화는 개인에게는 자아 형성과 사회 적응을, 사회에는 문화 전달과 유지·발전을 가능하게 합니다."],
+[7,"7-2","'아들', '딸', '손녀'는 태어나면서 저절로 얻는 귀속 지위이다.",true,"태어나면서 자연스럽게 갖게 되는 지위를 귀속 지위라고 합니다."],
+[7,"7-2","'학생'과 '반장'은 태어나면서 얻는 귀속 지위이다.",false,"학생·반장·학생 회장은 자신의 선택이나 노력으로 얻는 성취 지위입니다."],
+[7,"7-2","'부모'나 '아내'는 귀속 지위이다.",false,"결혼하거나 자녀를 낳아 얻는 부모·아내·남편은 선택으로 얻는 성취 지위입니다. 자주 헷갈리는 함정입니다."],
+[7,"7-2","한 사람은 동시에 여러 개의 사회적 지위를 가질 수 있다.",true,"한 사람이 아들이면서 학생, 반장, 동아리 부원 등 여러 지위를 동시에 가집니다."],
+[7,"7-2","같은 역할을 맡은 사람은 모두 똑같이 행동한다.",false,"역할은 지위에 기대되는 행동이지만, 실제로 그 역할을 하는 방식(역할 행동)은 사람마다 다릅니다."],
+[7,"7-2","역할 행동을 잘하면 칭찬이나 보상을, 잘못하면 비난이나 제재를 받을 수 있다.",true,"역할 행동에 따라 사회는 보상이나 제재를 줍니다."],
+[7,"7-2","한 사람이 가진 여러 지위의 역할이 서로 부딪치는 것을 역할 갈등이라고 한다.",true,"예: 동아리 대회 날과 가족 행사가 겹친 학생은 역할 갈등을 겪습니다."],
+[7,"7-2","역할 갈등은 가진 지위를 모두 포기하는 방법으로 해결하는 것이 바람직하다.",false,"원인을 분석하고 우선순위를 정하며, 관련된 사람과 대화하는 것이 바람직합니다. 사회적으로는 제도를 마련할 수도 있습니다."],
+[7,"7-3","갈등은 서로 다른 집단 사이에서만 일어나고, 같은 집단 안에서는 일어나지 않는다.",false,"갈등은 집단 사이뿐 아니라 같은 집단 안에서도 일어납니다."],
+[7,"7-3","갈등을 합리적으로 조정하면 사회가 발전하는 계기가 될 수 있다.",true,"갈등은 무조건 나쁜 것이 아니라, 잘 조정하면 사회 발전의 계기가 됩니다."],
+[7,"7-3","외집단에 대한 정보가 부족하면 편견이 생기기 쉽다.",true,"잘 모르는 집단에 대해서는 한쪽으로 치우친 생각, 곧 편견을 갖기 쉽습니다."],
+[7,"7-3","키가 기준에 못 미쳐 놀이 기구를 타지 못하게 하는 것은 차별이다.",false,"안전을 위한 합리적인 구분은 '차이'에 따른 것으로 차별이 아닙니다."],
+[7,"7-3","특정 지역 출신이라는 이유만으로 채용하지 않는 것은 차별이다.",true,"어떤 집단에 속한다는 이유만으로 부당하게 대우하는 것이 차별입니다."],
+[7,"7-3","차별을 없애려면 사람 사이의 모든 차이를 없애야 한다.",false,"차이 자체는 인정하고 존중해야 합니다. 없애야 할 것은 차이를 이유로 한 부당한 대우입니다."],
+[7,"7-3","차별 문제를 해결하려면 개인의 노력뿐 아니라 법과 제도의 정비도 필요하다.",true,"개인은 편견을 버리고 다양성을 존중하며, 사회는 법·제도와 사회적 약자를 위한 시설을 마련해야 합니다."],
+/* ───── Ⅷ ───── */
+[8,"8-1","'문화 시민', '문화생활'에서의 문화는 넓은 의미의 문화이다.",false,"예술·교양·세련된 것을 뜻하는 이 표현들은 좁은 의미의 문화입니다."],
+[8,"8-1","넓은 의미의 문화는 사회 구성원이 공유하는 생활 양식 전체를 말한다.",true,"음식·주거·전통·청소년 문화 등 사회 구성원이 함께 만들고 공유한 생활 양식이 넓은 의미의 문화입니다."],
+[8,"8-1","손톱을 물어뜯는 한 사람의 버릇도 문화에 해당한다.",false,"개인의 버릇·습관, 본능, 유전은 사회 구성원이 공유한 것이 아니므로 문화가 아닙니다."],
+[8,"8-1","시험 날 친구에게 엿을 선물하는 뜻을 우리 사회 사람들이 함께 아는 것은 문화의 공유성과 관련 있다.",true,"공유성 덕분에 같은 사회 구성원은 서로의 행동을 예측하고 이해할 수 있습니다."],
+[8,"8-1","문화는 태어날 때부터 저절로 알게 되는 것이다.",false,"문화는 태어난 뒤 배워서 익히는 것입니다(학습성)."],
+[8,"8-1","언어와 문자 덕분에 문화가 다음 세대로 전해지며 더 풍부해지는 것을 문화의 축적성이라고 한다.",true,"축적성: 언어와 문자를 통해 전달되며 점점 풍부해집니다."],
+[8,"8-1","스마트폰이 보급되자 생활 모습 여러 부분이 함께 바뀐 것은 문화의 전체성을 보여 준다.",true,"전체성: 문화의 한 요소가 바뀌면 다른 요소들도 연쇄적으로 바뀝니다."],
+[8,"8-1","모든 사회에 인사하는 문화가 있다는 것은 문화의 특수성을 보여 준다.",false,"모든 사회에 공통으로 나타나는 것은 보편성입니다. 인사하는 '방식'이 사회마다 다른 것이 특수성입니다."],
+[8,"8-2","책·신문은 인쇄 미디어, 텔레비전·영화는 영상 미디어에 해당한다.",true,"미디어는 인쇄·음성·영상 미디어와 인터넷·스마트폰 같은 뉴 미디어로 나눌 수 있습니다."],
+[8,"8-2","뉴 미디어에서는 누구나 콘텐츠를 만들고 퍼뜨릴 수 있다.",true,"뉴 미디어는 쌍방향·실시간 소통이 가능해 생산자와 소비자의 경계가 무너졌습니다."],
+[8,"8-2","뉴 미디어도 전통 미디어처럼 소수의 생산자가 대중에게 일방적으로 정보를 전달한다.",false,"일방향 전달은 전통 미디어의 특징이고, 뉴 미디어는 쌍방향 소통이 특징입니다."],
+[8,"8-2","유명인이 공유한 정보라면 출처를 확인하지 않고 믿어도 된다.",false,"누가 공유했는지와 상관없이 출처·근거·사실 여부를 확인해야 합니다."],
+[8,"8-2","내가 자주 보는 것과 비슷한 정보만 계속 추천되면 생각이 한쪽으로 치우칠 수 있다.",true,"사용자 맞춤형 추천은 편리하지만 확증 편향을 강화할 수 있습니다."],
+[8,"8-2","미디어의 정보를 분석·평가하고 올바르게 활용하는 능력을 미디어 리터러시라고 한다.",true,"미디어 리터러시는 정보를 비판적으로 분석·평가하고 창조·소통하는 능력입니다."],
+[8,"8-2","기사의 제목과 사진만 보고 내용을 판단하는 것은 바람직한 미디어 이용 태도이다.",false,"제목이나 사진은 자극적으로 꾸며질 수 있으므로 내용과 근거까지 확인해야 합니다."],
+[8,"8-3","자기 문화만 우수하다고 여기고 다른 문화를 낮게 보는 태도는 문화 사대주의이다.",false,"이는 자문화 중심주의입니다. 문화 사대주의는 다른 문화를 동경하며 자기 문화를 낮게 보는 태도입니다."],
+[8,"8-3","문화 사대주의에 빠지면 자기 문화의 주체성을 잃을 수 있다.",true,"다른 문화만 높이 평가하면 고유문화와 주체성을 잃을 위험이 있습니다."],
+[8,"8-3","자문화 중심주의와 문화 사대주의는 모두 문화에 우열이 있다고 본다는 공통점이 있다.",true,"두 태도는 우월하게 보는 쪽이 다를 뿐, 문화에 우열이 있다고 본다는 점은 같습니다."],
+[8,"8-3","인도 사람들이 소를 신성하게 여기는 것을 그 사회의 환경과 역사 속에서 이해하는 태도는 문화 상대주의이다.",true,"문화 상대주의는 그 사회의 맥락에서 문화를 이해하는 태도입니다."],
+[8,"8-3","문화 상대주의에 따르면 인권을 침해하는 관습도 그 사회의 문화이므로 존중해야 한다.",false,"인간의 존엄성·생명·자유 같은 보편적 가치를 해치는 관습까지 인정하는 것은 극단적 문화 상대주의로, 바람직하지 않습니다."],
+[8,"8-3","자문화 중심주의는 구성원의 자부심과 결속력을 높이는 데 도움이 될 수 있다.",true,"장점도 있지만 지나치면 다른 문화와 충돌하거나 고립될 수 있습니다."],
+/* ───── Ⅸ ───── */
+[9,"9-1","가족회의에서 휴가 장소를 의논해 정하는 것은 넓은 의미의 정치에 해당한다.",true,"넓은 의미의 정치는 일상에서 의견 차이와 갈등을 조정해 합의하는 모든 활동입니다."],
+[9,"9-1","정치는 국회의원이나 대통령 같은 정치인만 하는 활동이다.",false,"좁은 의미의 정치는 정치인 중심이지만, 넓은 의미에서는 학급 회의처럼 누구나 정치에 참여합니다."],
+[9,"9-1","오늘날 민주주의는 정치 형태를 넘어 일상의 생활 양식으로 의미가 넓어졌다.",true,"일상의 문제를 대화·토론·타협으로 해결하는 것도 민주주의입니다."],
+[9,"9-1","다수결의 원칙을 따를 때도 소수의 의견을 존중해야 한다.",true,"다수결은 충분히 토론해도 합의가 안 될 때 쓰며, 소수 의견도 존중해야 합니다."],
+[9,"9-1","공동체의 모든 문제는 처음부터 다수결로 정하는 것이 가장 민주적이다.",false,"먼저 대화와 토론으로 합의를 찾고, 그래도 합의가 안 될 때 다수결을 씁니다."],
+[9,"9-2","민주주의의 근본이념은 인간의 존엄성이다.",true,"자유와 평등은 인간의 존엄성을 실현하기 위한 이념입니다."],
+[9,"9-2","고대 아테네에서는 여성과 노예도 시민으로서 민회에 참여했다.",false,"아테네의 시민은 성인 남성에 한정되었고, 여성·외국인·노예는 정치에서 제외되었습니다."],
+[9,"9-2","고대 아테네는 시민이 민회에 모여 직접 나랏일을 결정하는 직접 민주주의를 실시했다.",true,"아테네는 작은 도시 국가여서 직접 민주주의가 가능했습니다."],
+[9,"9-2","근대 시민 혁명 직후부터 모든 성인 남녀에게 선거권이 주어졌다.",false,"시민 혁명 직후에는 재산이 있는 성인 남성 등 일부만 선거권을 가졌습니다. 차티스트 운동·여성 참정권 운동을 거쳐 확대되었습니다."],
+[9,"9-2","권력 분립은 국가 권력을 나누어 서로 견제하게 함으로써 권력 남용을 막는 원리이다.",true,"입법·행정·사법으로 권력을 나누어 견제와 균형을 이루게 합니다."],
+[9,"9-2","헌법 제1조의 '모든 권력은 국민으로부터 나온다'는 국민 주권의 원리를 나타낸다.",true,"국민 주권: 나라의 주인으로서 최고 권력이 국민에게 있다는 원리입니다."],
+[9,"9-2","4·19 혁명은 1987년 대통령 직선제 개헌을 이끌어 냈다.",false,"대통령 직선제 개헌을 이끈 것은 1987년 6월 민주 항쟁입니다. 4·19 혁명은 1960년 3·15 부정 선거에 맞선 운동입니다."],
+[9,"9-3","오늘날 대부분의 나라는 영토와 인구가 커서 대의 민주주의를 운영한다.",true,"국민이 대표를 뽑아 대신 정치를 하게 하는 대의 민주주의가 일반적입니다."],
+[9,"9-3","대의 민주주의에서는 대표가 국민의 뜻을 언제나 정확하게 반영한다.",false,"대표가 국민의 뜻과 다르게 결정할 수 있어 정치 불신이나 무관심이 생기기도 합니다."],
+[9,"9-3","국민 투표, 주민 소환 같은 직접 민주주의 요소는 대의 민주주의의 한계를 보완한다.",true,"직접 민주주의 요소와 전자 민주주의, 공청회 등으로 대의 민주주의를 보완합니다."],
+[9,"9-3","시민은 국가 권력이 남용되지 않는지 감시하고 비판하는 역할을 한다.",true,"주인 의식을 갖고 감시·비판하며 정책 대안을 제시하는 것이 시민의 역할입니다."],
+/* ───── Ⅹ ───── */
+[10,"10-1","우리나라에서는 18세 이상 국민이면 누구나 선거권을 가진다.",true,"우리나라의 선거권 연령은 18세 이상입니다(보통 선거)."],
+[10,"10-1","재산이 많은 사람에게 투표권을 더 주는 것은 평등 선거의 원칙에 어긋난다.",true,"평등 선거는 1인 1표, 모든 표의 가치가 같아야 한다는 원칙입니다."],
+[10,"10-1","친구가 대신 투표해 주는 것은 비밀 선거의 원칙을 어긴 것이다.",false,"대리 투표는 본인이 직접 투표해야 한다는 직접 선거의 원칙을 어긴 것입니다."],
+[10,"10-1","누구에게 투표했는지 다른 사람이 알 수 있게 하는 것은 비밀 선거의 원칙에 어긋난다.",true,"비밀 선거는 투표 내용을 다른 사람이 알 수 없게 하는 원칙입니다."],
+[10,"10-1","특정 성별에게만 투표권을 주는 것은 보통 선거의 원칙에 어긋난다.",true,"보통 선거는 일정 나이 이상의 모든 국민에게 선거권을 주는 원칙입니다."],
+[10,"10-1","선거는 국민이 대표를 뽑아 그 대표에게 정당성을 부여하는 기능을 한다.",true,"선거는 대표 선출, 정당성 부여, 대표 통제·교체, 주권 행사 기회 제공의 기능을 합니다."],
+[10,"10-1","유권자는 당선된 뒤에도 후보가 공약을 지키는지 감시해야 한다.",true,"공약을 비교해 투표하고, 당선 뒤에는 공약 이행을 감시·평가하는 것이 유권자의 역할입니다."],
+[10,"10-2","정당은 정권을 얻는 것을 목적으로 하는 단체이다.",true,"정당은 정치적 입장이 비슷한 사람들이 정권 획득을 목적으로 모인 단체입니다."],
+[10,"10-2","이익 집단은 사회 전체의 공익을 추구하는 단체이다.",false,"이익 집단은 자기 집단의 특수 이익을 추구합니다. 공익을 추구하는 단체는 시민 단체입니다."],
+[10,"10-2","이익 집단과 시민 단체는 정치적 결과에 책임을 진다.",false,"정치적 책임을 지는 것은 정당입니다. 이익 집단과 시민 단체는 책임을 지지 않습니다."],
+[10,"10-2","언론은 정보를 전달하고 여론을 형성하며 권력을 감시한다.",true,"언론은 공정하고 객관적인 보도로 여론 형성과 권력 감시 역할을 합니다."],
+[10,"10-2","정치과정은 '이익 표출 → 이익 집약 → 정책 결정 → 정책 집행 → 평가' 순서로 이루어진다.",true,"개인·집단이 요구를 표출하면 정당·언론이 집약하고, 국회·정부가 결정·집행한 뒤 국민이 평가합니다."],
+[10,"10-2","정책을 결정하는 주체는 주로 시민 단체이다.",false,"정책 결정은 국회·정부 같은 국가기관이 합니다."],
+[10,"10-3","지방 자치는 주민이 지역의 일을 스스로 결정하고 처리하는 제도이다.",true,"지방 자치는 '풀뿌리 민주주의'라고도 불립니다."],
+[10,"10-3","주민 소환제는 지방 자치 단체장이나 지방 의원을 주민 투표로 물러나게 할 수 있는 제도이다.",true,"주민은 잘못한 단체장·의원을 투표로 물러나게 할 수 있습니다."],
+[10,"10-3","주민 참여 예산제는 주민이 지역 예산을 짜는 과정에 참여하는 제도이다.",true,"주민이 예산 편성 과정에 의견을 내고 참여할 수 있습니다."],
+[10,"10-3","지방 자치에서 지역의 일은 중앙 정부가 모두 결정한다.",false,"지방 자치는 주민과 지방 자치 단체가 지역의 일을 스스로 결정하는 제도입니다."],
+/* ───── Ⅺ ───── */
+[11,"11-1","도덕은 양심에 따르고, 법은 국가가 강제력을 가지고 지키게 한다.",true,"도덕을 어기면 양심의 가책과 비난을, 법을 어기면 국가의 제재를 받습니다."],
+[11,"11-1","법은 행동의 결과보다 마음속 동기를 더 중요하게 본다.",false,"동기를 중시하는 것은 도덕이고, 법은 겉으로 드러난 행위와 결과를 중시합니다."],
+[11,"11-1","버스에서 자리를 양보하지 않으면 법에 따라 처벌받는다.",false,"자리 양보는 도덕의 영역으로, 지키지 않아도 법적 처벌을 받지 않습니다."],
+[11,"11-1","법은 분쟁을 예방하고 해결하며 사회 질서를 유지하는 역할을 한다.",true,"법은 행동 기준을 제시하고 분쟁을 해결하며 권리를 보호합니다."],
+[11,"11-1","법의 목적인 공공복리는 특정 집단의 이익을 우선하는 것을 뜻한다.",false,"공공복리는 사회 구성원 전체의 이익을 뜻합니다."],
+[11,"11-1","정의의 여신이 든 저울은 공정함을, 칼은 법의 강제성을 상징한다.",true,"저울은 공정·형평을, 칼은 법을 지키게 하는 강제력을 뜻합니다."],
+[11,"11-2","형법은 개인과 개인 사이의 관계를 다루는 사법이다.",false,"형법은 범죄와 형벌을 다루는 공법입니다. 개인 간 관계를 다루는 사법에는 민법·상법이 있습니다."],
+[11,"11-2","민법은 계약, 상속, 가족 관계 등을 다룬다.",true,"민법은 개인 간의 재산·가족 관계를 다루는 대표적인 사법입니다."],
+[11,"11-2","사회법은 사회적 약자를 보호하기 위해 등장했다.",true,"자본주의 발달로 빈부 격차와 노동 문제가 생기자 국가가 개입하는 사회법이 등장했습니다."],
+[11,"11-2","부당하게 해고당한 근로자를 보호하는 법은 경제법에 속한다.",false,"근로자를 보호하는 근로 기준법·최저 임금법 등은 노동법입니다."],
+[11,"11-2","기업들이 몰래 가격을 함께 올리는 담합을 막는 법은 경제법이다.",true,"독점 규제 및 공정 거래에 관한 법률 같은 경제법이 공정한 경쟁을 보장합니다."],
+[11,"11-2","헌법은 국가의 최고법으로, 국민의 기본권과 국가기관의 구성을 정한다.",true,"헌법은 최고법이며 공법에 속합니다."],
+[11,"11-3","민사 재판은 개인 간의 분쟁을 해결하기 위한 재판으로, 원고와 피고가 참여한다.",true,"소송을 제기한 사람이 원고, 소송을 당한 사람이 피고입니다."],
+[11,"11-3","형사 재판에서 범죄 혐의가 있는 사람을 법원에 재판해 달라고 청구하는 사람은 검사이다.",true,"검사가 기소하고, 피고인은 변호인의 도움을 받을 수 있습니다."],
+[11,"11-3","우리나라는 원칙적으로 재판을 한 번만 받을 수 있다.",false,"우리나라는 3심제를 원칙으로 하는 심급 제도를 두어 억울한 사람이 없도록 합니다."],
+[11,"11-3","1심 판결에 불복해 2심을 청구하는 것을 상고라고 한다.",false,"1심 → 2심은 항소, 2심 → 3심은 상고입니다."],
+[11,"11-3","우리나라는 원칙적으로 재판 과정을 일반 시민에게도 공개한다.",true,"공개 재판주의는 불공정한 재판을 막기 위한 제도입니다."],
+[11,"11-3","증거 재판주의에 따르면 판사는 증거가 없어도 짐작으로 판결할 수 있다.",false,"증거 재판주의는 구체적인 증거로만 사실을 판단하도록 합니다."],
+[11,"11-3","법관이 헌법과 법률, 양심에 따라 독립해서 재판하는 것을 사법권의 독립이라고 한다.",true,"공정한 재판을 위해 법원을 다른 국가기관과 독립시키고 법관의 신분을 보장합니다."],
+[11,"11-3","국민 참여 재판에서는 법률 전문가가 아닌 국민이 배심원으로 형사 재판에 참여한다.",true,"국민 참여 재판은 국민이 배심원으로 형사 재판에 참여하는 제도입니다."],
+/* ───── Ⅻ ───── */
+[12,"12-1","인권은 국가가 법으로 정해 주어야 비로소 생기는 권리이다.",false,"인권은 국가가 보장하기 전부터 인간이 태어날 때부터 지닌 천부적 권리입니다."],
+[12,"12-1","인권은 인종·성별·국적에 상관없이 모든 사람이 동등하게 누리는 보편적 권리이다.",true,"인권은 모든 사람이 누리는 보편적 권리입니다."],
+[12,"12-1","다른 사람의 처지를 공감하며 인권 침해를 알아차리는 감수성을 인권 감수성이라고 한다.",true,"인권 감수성은 인권 문제를 민감하게 알아차리고 해결하려는 태도입니다."],
+[12,"12-2","헌법에 보장된 기본적 인권을 기본권이라고 한다.",true,"자유권·평등권·참정권·사회권·청구권 등이 기본권입니다."],
+[12,"12-2","선거에 투표하고 공무원이 될 수 있는 권리는 사회권이다.",false,"선거권·공무 담임권 등 국가기관 구성에 참여하는 권리는 참정권입니다."],
+[12,"12-2","교육받을 권리, 근로의 권리는 사회권에 해당한다.",true,"사회권은 국가에 인간다운 생활을 보장해 달라고 요구할 수 있는 권리입니다."],
+[12,"12-2","청원권과 재판 청구권은 다른 기본권이 침해되었을 때 구제를 요구하는 청구권이다.",true,"청구권은 기본권을 보장받기 위한 수단이 되는 권리입니다."],
+[12,"12-2","국가 권력의 간섭을 받지 않고 자유롭게 생활할 권리는 자유권이다.",true,"신체의 자유, 거주·이전의 자유, 종교의 자유 등이 자유권입니다."],
+[12,"12-2","기본권은 어떤 경우에도 제한할 수 없다.",false,"국가 안전 보장·질서 유지·공공복리를 위해 필요한 경우 법률로 제한할 수 있습니다(헌법 제37조 제2항)."],
+[12,"12-2","기본권을 제한하더라도 자유와 권리의 본질적인 내용은 침해할 수 없다.",true,"헌법은 본질적 내용 침해를 금지해 기본권 제한의 한계를 정하고 있습니다."],
+[12,"12-3","기본권을 침해당하면 법원, 헌법재판소, 국가 인권 위원회 등에서 구제를 받을 수 있다.",true,"재판, 헌법 소원, 진정, 고충 민원 등 다양한 구제 방법이 있습니다."],
+[12,"12-3","헌법 소원은 법률이나 공권력 때문에 기본권을 침해받았을 때 헌법재판소에 청구한다.",true,"헌법 소원은 기본권을 침해받은 본인이 헌법재판소에 청구합니다."],
+[12,"12-3","근로 3권은 단결권, 단체 교섭권, 단체 행동권이다.",true,"근로자가 노동조합을 만들고(단결권), 교섭하고(단체 교섭권), 단체 행동을 할 권리(단체 행동권)입니다."],
+[12,"12-3","청소년이 아르바이트를 할 때는 최저 임금보다 적게 받아도 괜찮다.",false,"청소년도 근로자로서 최저 임금 이상을 받을 권리가 있습니다."],
+[12,"12-3","아르바이트를 시작할 때 근로 계약서를 쓰지 않는 것은 노동권 침해 사례이다.",true,"근로 계약서 미작성, 최저 임금 미지급 등은 대표적인 노동권 침해입니다."],
+[12,"12-3","공무원은 임금을 받고 일하지만 근로자가 아니다.",false,"근로자는 임금을 받고 일하는 모든 사람으로, 국가기관에서 일하는 공무원도 포함됩니다."],
+
+[7,"7-1","유아기에는 주로 직장에서 업무에 필요한 지식을 배운다.",false,"유아기에는 주로 가정에서 기초적인 생활 습관과 언어를 배웁니다. 직장에서 업무 지식을 배우는 것은 성인기입니다."],
+[7,"7-2","현대 사회에서는 전통 사회보다 귀속 지위가 더 중요해졌다.",false,"전통 사회는 신분 같은 귀속 지위를 중시했고, 현대 사회는 노력으로 얻는 성취 지위의 중요성이 커졌습니다."],
+[8,"8-1","젓가락의 모양이 나라마다 다른 것은 문화의 보편성을 보여 준다.",false,"젓가락을 쓰는 방식과 모양이 사회마다 다른 것은 문화의 특수성(다양성)입니다."],
+[8,"8-3","한글보다 외국어를 쓰는 것이 더 세련되었다고 여기는 태도는 문화 상대주의이다.",false,"다른 문화를 동경하고 자기 문화를 낮게 보는 것은 문화 사대주의입니다."],
+[9,"9-1","정치의 역할은 특정 집단의 이익을 보장하는 것이다.",false,"정치는 공동체의 문제를 해결하고 사회를 통합하며 발전 방향을 제시하는 역할을 합니다."],
+[9,"9-2","입헌주의는 국가 권력을 입법·행정·사법으로 나누는 원리이다.",false,"권력을 나누어 견제하게 하는 것은 권력 분립입니다. 입헌주의는 헌법에 따라 국가기관을 구성하고 운영하는 원리입니다."],
+[9,"9-2","근대 시민 혁명으로 직접 민주주의가 확립되었다.",false,"근대 시민 혁명 이후에는 대표를 뽑아 의회를 중심으로 운영하는 대의 민주주의가 자리 잡았습니다."],
+[9,"9-3","오늘날 대부분의 나라는 대의 민주주의를 버리고 직접 민주주의를 전면 도입했다.",false,"대의 민주주의를 기본으로 하면서 국민 투표·주민 소환 같은 직접 민주주의 요소로 보완합니다."],
+[10,"10-1","교사와 공무원은 자유롭게 선거 운동을 할 수 있다.",false,"교사·공무원과 18세 미만의 청소년 등은 법에 따라 선거 운동이 제한됩니다."],
+[10,"10-1","선거 관리 위원회는 특정 정당이 당선되도록 돕는 기관이다.",false,"선거 관리 위원회는 선거가 공정하게 치러지도록 관리하는 독립 기관입니다."],
+[10,"10-2","시민 단체는 정권을 잡는 것을 목적으로 한다.",false,"정권 획득을 목적으로 하는 것은 정당입니다. 시민 단체는 공익을 위해 감시·비판하고 대안을 제시합니다."],
+[10,"10-2","정책 평가는 국회만 할 수 있고 국민은 참여할 수 없다.",false,"국민은 집행된 정책을 평가하고 의견을 내며, 이것이 다시 정치과정에 반영됩니다(환류)."],
+[11,"11-2","국민연금과 건강 보험에 관한 법은 노동법에 속한다.",false,"국민연금·건강 보험·국민 기초 생활 보장에 관한 법은 사회 보장법입니다."],
+[12,"12-1","인권은 일정한 나이가 되어야 비로소 누릴 수 있다.",false,"인권은 사람이라면 태어날 때부터 누구나 누리는 권리입니다."],
+[12,"12-2","공공복리를 위해서라면 기본권의 본질적인 내용까지 침해할 수 있다.",false,"기본권을 제한하더라도 본질적인 내용은 침해할 수 없습니다(헌법 제37조 제2항)."],
+[12,"12-3","노동조합을 만들 수 있는 권리는 단체 행동권이다.",false,"노동조합을 만들 권리는 단결권입니다. 단체 행동권은 파업 등 단체 행동을 할 권리입니다."],
+[12,"12-3","국가 인권 위원회는 인권 침해를 당한 사람의 진정을 받아 조사하고 구제를 권고한다.",true,"국가 인권 위원회는 인권 침해나 차별 행위에 대한 진정을 받아 조사하고 개선을 권고합니다."],
+];
+
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = id => document.getElementById(id);
+const app = $("app");
+function render(h) { app.innerHTML = h; }
+let toastT = 0;
+function toast(t, ms = 2600) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, ms); }
+const OXT = b => b ? "O" : "X";
+
+/* 소리 */
+const SND = { on: true, ctx: null };
+try { SND.on = localStorage.getItem("ox-snd") !== "0"; } catch (e) {}
+function beep(seq) {
+  if (!SND.on) return;
+  try {
+    SND.ctx = SND.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (SND.ctx.state === "suspended") SND.ctx.resume();
+    let t = SND.ctx.currentTime;
+    seq.forEach(([f, d, type]) => { const o = SND.ctx.createOscillator(), g = SND.ctx.createGain(); o.type = type || "triangle"; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(SND.ctx.destination); o.start(t); o.stop(t + d + .03); t += d * .8; });
+  } catch (e) {}
+}
+const SFX = { q: () => beep([[660, .1], [880, .14]]), tick: () => beep([[990, .05, "square"]]), ok: () => beep([[523, .12], [659, .12], [784, .22]]), bad: () => beep([[220, .18, "sawtooth"], [165, .3, "sawtooth"]]), win: () => beep([[523, .15], [659, .15], [784, .15], [1047, .5]]) };
+
+/* =================== 실시간 연결 =================== */
+const params = new URLSearchParams(location.search);
+const DB = (u => /^https?:\/\/[a-z0-9.:-]+$/i.test(u) && /firebaseio\.com|firebasedatabase\.app|localhost/.test(u) ? u : "")((params.get("db") || "").replace(/\/+$/, "")) || "https://gwangcheon-racing-default-rtdb.asia-southeast1.firebasedatabase.app";
+const SITE = "https://wjsrhdwlfl-eng.github.io/gwangcheon-games/ox/";
+function dbReq(path, method, val) {
+  let url = `${DB}/${path}.json`;
+  if (method === "GET") return fetch(url).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  if (method !== "POST") url += `?x-http-method-override=${method}`;
+  const opt = { method: "POST" }; if (val !== undefined) opt.body = JSON.stringify(val);
+  return fetch(url, opt).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+}
+const roomKey = code => "o" + code;
+let mirror = {}, es = null, onRoom = () => {};
+function subscribe(code, cb) {
+  mirror = {}; onRoom = cb; if (es) es.close();
+  es = new EventSource(`${DB}/rooms/${roomKey(code)}.json`);
+  const setConn = on => document.querySelectorAll(".conn").forEach(p => { p.className = "conn pill " + (on ? "on" : "off"); p.textContent = on ? "연결됨" : "다시 연결 중"; });
+  const h = merge => e => { try { const m = JSON.parse(e.data); applyAt(m.path, m.data, merge); setConn(true); onRoom(); } catch (err) {} };
+  es.addEventListener("put", h(false)); es.addEventListener("patch", h(true));
+  es.onopen = () => setConn(true); es.onerror = () => setConn(false);
+}
+function applyAt(path, data, merge) {
+  const parts = path.split("/").filter(Boolean);
+  if (!parts.length) { if (!merge) { mirror = data && typeof data === "object" ? data : {}; return; } for (const k in data) { if (data[k] === null) delete mirror[k]; else mirror[k] = data[k]; } return; }
+  let o = mirror;
+  for (let i = 0; i < parts.length - 1; i++) { const p = parts[i]; if (!o[p] || typeof o[p] !== "object") o[p] = {}; o = o[p]; }
+  const last = parts[parts.length - 1];
+  if (merge) { if (!o[last] || typeof o[last] !== "object") o[last] = {}; for (const k in data) { if (data[k] === null) delete o[last][k]; else o[last][k] = data[k]; } }
+  else { if (data === null) delete o[last]; else o[last] = data; }
+}
+const NET = { code: null, pid: null, role: null };
+let skew = 0; const nowS = () => Date.now() + skew;
+async function syncClock() {
+  try { const p = `rooms/${roomKey(NET.code)}/clk/${NET.pid}`; const a = Date.now(); await dbReq(p, "PUT", { ".sv": "timestamp" }); const b = Date.now(); const v = await dbReq(p, "GET"); if (typeof v === "number" && Math.abs(v - (a + b) / 2) < 864e5) skew = v - (a + b) / 2; } catch (e) {}
+}
+function myPid() { let p = null; try { p = localStorage.getItem("ox-pid"); } catch (e) {} if (!p) { p = Math.random().toString(36).slice(2, 10); try { localStorage.setItem("ox-pid", p); } catch (e) {} } return p; }
+const dbq = () => params.get("db") ? "db=" + encodeURIComponent(params.get("db")) : "";
+const studentLink = code => `${location.origin}${location.pathname}?room=${code}${dbq() ? "&" + dbq() : ""}`;
+let TICK = 0;
+function goHome() { if (es) { es.close(); es = null; } clearInterval(TICK); params.delete("room"); history.replaceState(null, "", location.pathname + (dbq() ? "?" + dbq() : "")); home(); }
+const rk = () => `rooms/${roomKey(NET.code)}`;
+
+/* =================== 공통 =================== */
+const st = () => mirror.state || {};
+const players = () => mirror.players || {};
+const plist = () => Object.entries(players()).map(([pid, p]) => ({ pid, ...p }));
+const alive = () => plist().filter(p => !p.out);
+const curQ = () => { const s = st(); return s.order ? OB[s.order[s.n]] : null; };
+const ansOf = n => (mirror.ans || {})["q" + n] || {};
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pickOrder(units, count) {
+  // O와 X가 절반씩 나오게 고른 뒤, 세부 단원이 번갈아 나오도록 늘어놓는다
+  const pool = OB.map((q, i) => i).filter(i => units.includes(OB[i][0]));
+  const os = shuffle(pool.filter(i => OB[i][3])), xs = shuffle(pool.filter(i => !OB[i][3]));
+  const n = Math.min(count, pool.length), half = Math.floor(n / 2);
+  let nx = Math.min(xs.length, half + (n % 2 ? (Math.random() < .5 ? 1 : 0) : 0)), no = Math.min(os.length, n - nx); nx = Math.min(xs.length, n - no);
+  const chosen = shuffle([...os.slice(0, no), ...xs.slice(0, nx)]);
+  const bySub = {}; chosen.forEach(i => (bySub[OB[i][1]] = bySub[OB[i][1]] || []).push(i));
+  const keys = shuffle(Object.keys(bySub)), out = [];
+  while (out.length < chosen.length) keys.forEach(k => { if (bySub[k].length) out.push(bySub[k].shift()); });
+  return out;
+}
+const howHTML = `<div class="split">
+  <div class="how"><b>① 문장을 읽고</b><span>전자칠판에 나온 문장이 맞으면 <b style="color:var(--o)">O</b>, 틀리면 <b style="color:var(--x)">X</b>를 누릅니다.</span></div>
+  <div class="how"><b>② 틀리면 탈락</b><span>틀리거나 시간 안에 고르지 못하면 탈락합니다. 모두 함께 틀리면 다 같이 살아남습니다.</span></div>
+  <div class="how"><b>③ 끝까지 풀기</b><span>탈락해도 계속 풀어 점수를 모읍니다. 선생님이 <b>패자부활</b> 문제를 내면 다시 살아날 수 있어요.</span></div></div>`;
+
+/* =================== 첫 화면 =================== */
+function home() {
+  NET.role = null; document.body.classList.remove("hostmode"); $("fx").innerHTML = "";
+  const code = params.get("room");
+  if (code && /^\d{4}$/.test(code)) return joinView(code);
+  render(`
+  <section class="card hero">
+    <div class="ox-logo"><span style="background:var(--o)">O</span><span style="background:var(--x)">X</span></div>
+    <span class="eyebrow">중학교 사회① Ⅶ~Ⅻ단원 · 단원 마무리 반 전체 게임</span>
+    <h1>OX 서바이벌</h1>
+    <p>배운 개념을 문장 하나로 확인합니다. 틀리면 탈락, 마지막까지 살아남는 사람이 우승! 탈락해도 끝까지 풀며 점수를 모읍니다.</p>
+  </section>
+  <section class="split">
+    <div class="card" style="display:grid;gap:10px"><h2>학생</h2><p>선생님이 알려 준 <b>방 번호</b>를 입력하거나 QR 코드를 찍어 들어오세요.</p>
+      <div class="actions"><input id="codeIn" inputmode="numeric" maxlength="4" placeholder="방 번호 4자리" style="flex:1 1 140px"><button class="btn" id="goCode" type="button">들어가기</button></div></div>
+    <div class="card" style="display:grid;gap:10px"><h2>선생님</h2><p>전자칠판에서 방을 만들고 단원을 고르면 문제가 나옵니다.</p>
+      <div class="actions"><button class="btn" id="mkRoom" type="button">방 만들기</button><button class="btn ghost" id="practice" type="button">혼자 연습하기</button></div></div>
+  </section>
+  <section class="card" style="display:grid;gap:10px"><h2>게임 방법</h2>${howHTML}</section>
+  <p class="note" style="text-align:center">비상교육 중학교 사회①(강창숙 외) Ⅶ~Ⅻ단원 · ${OB.length}문장 · 광천중학교 사회과</p>`);
+  $("goCode").onclick = () => { const c = $("codeIn").value.trim(); if (/^\d{4}$/.test(c)) joinView(c); else toast("방 번호 4자리를 입력하세요."); };
+  $("codeIn").addEventListener("keydown", e => { if (e.key === "Enter") $("goCode").click(); });
+  $("mkRoom").onclick = createRoom; $("practice").onclick = practiceSetup;
+}
+
+/* =================== 선생님 =================== */
+const H = { code: null, units: [7], count: 15, dur: 10, key: null, closing: false, lastTick: -1 };
+async function createRoom() {
+  const btn = $("mkRoom"); btn.disabled = true; btn.textContent = "방 만드는 중…";
+  try {
+    let code = null;
+    for (let i = 0; i < 6 && !code; i++) { const c = String(1000 + Math.floor(Math.random() * 9000)); const ex = await dbReq(`rooms/${roomKey(c)}/state`, "GET"); if (!ex) code = c; }
+    if (!code) throw new Error("no code");
+    await dbReq(`rooms/${roomKey(code)}`, "PUT", { state: { phase: "lobby", id: Date.now() } });
+    openHost(code);
+  } catch (e) { btn.disabled = false; btn.textContent = "방 만들기"; alert(`데이터베이스에 연결하지 못했습니다. 인터넷 연결을 확인하고 게임 주소(${SITE})에서 다시 시도하세요.`); }
+}
+function openHost(code) {
+  NET.role = "host"; NET.code = code; NET.pid = "host"; H.code = code; H.key = null;
+  document.body.classList.add("hostmode"); render(`<div id="hostRoot" style="display:grid;gap:14px"></div>`);
+  syncClock(); subscribe(code, renderHost);
+  clearInterval(TICK); TICK = setInterval(hostTick, 250);
+}
+function hostTick() {
+  const s = st(); if (s.phase !== "q") return;
+  const left = s.endAt - nowS(), tb = $("tbar");
+  if (tb) { tb.style.width = Math.max(0, left / (s.dur * 1000) * 100) + "%"; tb.parentElement.classList.toggle("low", left < 3000); }
+  const sec = Math.ceil(left / 1000); if (sec <= 3 && sec > 0 && sec !== H.lastTick) { H.lastTick = sec; SFX.tick(); }
+  const voters = s.revive ? plist().filter(p => p.out) : alive();
+  const a = ansOf(s.n), done = voters.length && voters.every(p => a[p.pid] !== undefined);
+  if ((left <= 0 || done) && !H.closing) closeQuestion();
+}
+function renderHost() {
+  const s = st(), root = $("hostRoot"); if (!root) return;
+  if (!mirror.state) { root.innerHTML = `<section class="card"><h2>방을 찾을 수 없습니다</h2><button class="btn" id="hh" type="button">처음으로</button></section>`; $("hh").onclick = goHome; return; }
+  const key = s.phase + ":" + s.n + ":" + s.id;
+  if (key !== H.key) {
+    H.key = key; H.lastTick = -1;
+    root.innerHTML = s.phase === "lobby" ? hostLobbyHTML() : s.phase === "q" ? hostQHTML() : s.phase === "reveal" ? hostRevealHTML() : hostEndHTML();
+    bindHost();
+    if (s.phase === "q") SFX.q(); if (s.phase === "end") { SFX.win(); confetti(); }
+  }
+  fillHost();
+}
+function hostLobbyHTML() {
+  return `
+  <section class="card host-top">
+    <div style="display:grid;gap:8px">
+      <div class="row"><span class="eyebrow">방 번호 · OX 서바이벌</span><span class="conn pill">연결 중</span></div>
+      <div class="room-code">${H.code}</div>
+      <p class="note">학생은 QR 코드를 찍거나 링크로 들어와 <b>별명</b>을 입력합니다. 실명 대신 '번호+별명'을 권합니다.</p>
+      <div class="actions"><input id="linkOut" readonly value="${esc(studentLink(H.code))}" style="flex:1 1 360px;font-size:15px"><button type="button" class="btn ghost" id="copyLink">링크 복사</button></div>
+    </div>
+    <div id="qr" class="qr" aria-label="학생 입장 QR 코드"></div>
+  </section>
+  <section class="card" style="display:grid;gap:12px">
+    <div class="row"><h2>참가자</h2><span class="note" id="cnt"></span></div>
+    <div class="names" id="names"></div>
+    <div style="display:grid;gap:8px">
+      <div class="actions"><span class="eyebrow" style="min-width:70px">단원</span><span class="chips" id="unitChips"></span></div>
+      <div class="actions"><span class="eyebrow" style="min-width:70px">문제 수</span><span class="chips" id="cntChips"></span><span class="eyebrow" style="margin-left:14px">제한 시간</span><span class="chips" id="durChips"></span></div>
+      <p class="note" id="poolNote"></p>
+    </div>
+    <div class="actions"><button class="btn gold" id="hStart" type="button">서바이벌 시작</button><button class="btn ghost" id="hWipe" type="button">방 기록 지우기</button></div>
+  </section>
+  <section class="card" style="display:grid;gap:10px"><h2>게임 방법</h2>${howHTML}</section>`;
+}
+function hud() {
+  const s = st();
+  return `<div class="hud"><div><span>문제</span><b>${s.n + 1} / ${s.order.length}</b></div><div><span>생존자</span><b id="hAlive">${alive().length}</b></div><div><span>탈락자</span><b id="hOut">${plist().length - alive().length}</b></div><div><span>${s.phase === "q" ? "답한 사람" : "방"}</span><b id="hAns">${s.phase === "q" ? "0" : H.code}</b></div></div>`;
+}
+function hostQHTML() {
+  const s = st(), q = curQ();
+  return `<div class="row"><span class="eyebrow" style="color:#c7cff2">${UNITS[q[0]]} · ${SUBS[q[1]]}</span><span class="conn pill">연결됨</span></div>
+    ${s.revive ? `<p class="banner">🔥 패자부활 문제! 탈락한 사람만 답할 수 있습니다</p>` : ""}
+    <section class="stmt pop"><p class="qtext">${esc(q[2])}</p><div class="timebar"><i id="tbar" style="width:100%"></i></div></section>
+    ${hud()}
+    <div class="actions"><button class="btn line" id="hClose" type="button">지금 정답 공개</button></div>`;
+}
+function hostRevealHTML() {
+  const s = st(), q = curQ(), r = (mirror.res || {})["q" + s.n] || {};
+  const outNames = (r.outNames || []).map(esc).join(", "), backNames = (r.backNames || []).map(esc).join(", ");
+  const last = s.n + 1 >= s.order.length;
+  return `<div class="row"><span class="eyebrow" style="color:#c7cff2">${UNITS[q[0]]} · ${SUBS[q[1]]}</span><span class="conn pill">연결됨</span></div>
+    <section class="stmt"><p class="qtext">${esc(q[2])}</p></section>
+    <div class="big-ans"><div class="side o ${q[3] ? "win" : ""}"><span class="mark">O</span><span class="n">${r.o || 0}명</span></div><div class="side x ${!q[3] ? "win" : ""}"><span class="mark">X</span><span class="n">${r.x || 0}명</span></div></div>
+    <section class="card" style="display:grid;gap:8px"><h3>정답 ${OXT(q[3])} · 해설</h3><p style="font-size:20px">${esc(q[4])}</p>
+      ${r.allOut ? `<p class="banner" style="color:var(--ok)">모두 틀려서 다 같이 살아남습니다!</p>` : ""}
+      ${s.revive ? (backNames ? `<p style="font-size:18px"><b style="color:var(--ok)">부활</b> ${backNames}</p>` : `<p class="note">이번에는 부활한 사람이 없습니다.</p>`) : (outNames ? `<p style="font-size:18px"><b style="color:var(--x)">탈락</b> ${outNames}</p>` : `<p class="note">이번 문제에서 탈락한 사람이 없습니다.</p>`)}</section>
+    ${hud()}
+    <div class="actions">${last ? `<button class="btn gold" id="hFinal" type="button">최종 결과 발표</button>` : `<button class="btn gold" id="hNext" type="button">다음 문제</button><button class="btn light" id="hRevive" type="button" ${plist().some(p => p.out) ? "" : "disabled"}>다음 문제를 패자부활로</button><button class="btn line" id="hFinal" type="button">여기서 결과 발표</button>`}</div>`;
+}
+function hostEndHTML() {
+  return `<section class="card" style="display:grid;gap:12px;text-align:center"><span class="eyebrow">방 ${H.code} · 최종 결과</span><h1>최후의 생존자</h1><div class="winners" id="winners"></div><p class="note" id="winNote"></p></section>
+    <div class="split"><section class="card" style="display:grid;gap:8px"><h3>정답왕 (끝까지 푼 문제 중 정답 수)</h3><ol class="rate" id="okRank"></ol></section>
+    <section class="card" style="display:grid;gap:8px"><h3>다시 짚어 볼 문장 (정답률 낮은 순)</h3><ol class="rate" id="hardList"></ol></section></div>
+    <div class="actions"><button class="btn gold" id="hAgain" type="button">같은 방에서 다시 하기</button><button class="btn line" id="hWipe" type="button">방 기록 지우고 나가기</button></div>`;
+}
+function bindHost() {
+  const s = st();
+  if (s.phase === "lobby") {
+    try { new QRCode($("qr"), { text: studentLink(H.code), width: 210, height: 210, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { $("qr").textContent = "QR 코드를 불러오지 못했습니다. 링크를 복사해 나눠 주세요."; }
+    $("copyLink").onclick = () => { const i = $("linkOut"); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand("copy"); } $("copyLink").textContent = "복사됨"; };
+    $("hStart").onclick = startGame;
+  }
+  const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on("hClose", () => closeQuestion());
+  on("hNext", () => nextQuestion(false)); on("hRevive", () => nextQuestion(true));
+  on("hFinal", () => { if (st().n + 1 < st().order.length && !confirm("남은 문제가 있습니다. 여기서 결과를 발표할까요?")) return; dbReq(`${rk()}/state`, "PATCH", { phase: "end" }); });
+  on("hAgain", async () => { const upd = { state: { phase: "lobby", id: Date.now() }, ans: null, res: null }; plist().forEach(p => { upd[`players/${p.pid}/out`] = 0; upd[`players/${p.pid}/ok`] = 0; upd[`players/${p.pid}/cnt`] = 0; }); await dbReq(rk(), "PATCH", upd); });
+  on("hWipe", async () => { if (!confirm("이 방의 기록을 모두 지울까요? 학생 화면도 처음으로 돌아갑니다.")) return; await dbReq(rk(), "DELETE").catch(() => {}); goHome(); });
+}
+function fillHost() {
+  const s = st();
+  if (s.phase === "lobby") {
+    const ps = plist();
+    $("cnt").textContent = `${ps.length}명 입장`;
+    $("names").innerHTML = ps.map(p => `<span>${esc(p.n)}</span>`).join("") || `<span class="note" style="background:none">아직 들어온 학생이 없습니다.</span>`;
+    $("unitChips").innerHTML = Object.keys(UNITS).map(u => `<button type="button" class="chip" data-u="${u}" aria-pressed="${H.units.includes(+u)}">${UNITS[u].split(". ")[0]}. ${UNITS[u].split(". ")[1]}</button>`).join("");
+    $("cntChips").innerHTML = [10, 15, 20, 30].map(c => `<button type="button" class="chip" data-c="${c}" aria-pressed="${H.count === c}">${c}문제</button>`).join("");
+    $("durChips").innerHTML = [7, 10, 15].map(d => `<button type="button" class="chip" data-d="${d}" aria-pressed="${H.dur === d}">${d}초</button>`).join("");
+    const pool = OB.filter(q => H.units.includes(q[0])).length;
+    $("poolNote").textContent = `고른 단원의 문장 ${pool}개 가운데 ${Math.min(H.count, pool)}개를 세부 단원이 골고루 나오도록 뽑습니다.`;
+    document.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { const u = +b.dataset.u; H.units = H.units.includes(u) ? H.units.filter(x => x !== u) : [...H.units, u].sort((a, b) => a - b); if (!H.units.length) H.units = [u]; fillHost(); });
+    document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { H.count = +b.dataset.c; fillHost(); });
+    document.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { H.dur = +b.dataset.d; fillHost(); });
+    return;
+  }
+  if (s.phase === "q") { const a = ansOf(s.n); const voters = s.revive ? plist().filter(p => p.out) : alive(); $("hAns").textContent = `${voters.filter(p => a[p.pid] !== undefined).length}/${voters.length}`; $("hAlive").textContent = alive().length; return; }
+  if (s.phase === "end") {
+    const ps = plist(), win = alive();
+    $("winners").innerHTML = win.length ? win.map(p => `<span>👑 ${esc(p.n)}</span>`).join("") : `<span>-</span>`;
+    $("winNote").textContent = win.length ? `${win.length}명이 끝까지 살아남았습니다.` : "";
+    const rank = ps.slice().sort((a, b) => (b.ok || 0) - (a.ok || 0)).slice(0, 8);
+    $("okRank").innerHTML = rank.map((p, i) => `<li><b>${i + 1}</b><span>${esc(p.n)}${p.out ? "" : " 👑"}</span><span class="pct">${p.ok || 0}개</span></li>`).join("") || `<li class="note">-</li>`;
+    const res = mirror.res || {}, rows = [];
+    for (let n = 0; n <= s.n; n++) { const r = res["q" + n]; if (!r || !r.total) continue; const q = OB[s.order[n]]; rows.push({ q, pct: Math.round(r.right / r.total * 100) }); }
+    rows.sort((a, b) => a.pct - b.pct);
+    $("hardList").innerHTML = rows.slice(0, 6).map((r, i) => `<li style="grid-template-columns:36px 1fr 70px"><b>${i + 1}</b><span>${esc(r.q[2])} <b>(${OXT(r.q[3])})</b><span class="bar"><i style="width:${r.pct}%;background:${r.pct < 50 ? "var(--x)" : "var(--o)"}"></i></span><span class="note">${esc(r.q[4])}</span></span><span class="pct">${r.pct}%</span></li>`).join("") || `<li class="note">기록이 없습니다.</li>`;
+  }
+}
+async function startGame() {
+  const order = pickOrder(H.units, H.count);
+  if (!plist().length && !confirm("아직 들어온 학생이 없습니다. 그래도 시작할까요?")) return;
+  $("hStart").disabled = true; await syncClock();
+  const upd = { ans: null, res: null, state: { phase: "q", id: Date.now(), order, n: 0, dur: H.dur, units: H.units, revive: false, endAt: Math.round(nowS() + H.dur * 1000 + 600) } };
+  plist().forEach(p => { upd[`players/${p.pid}/out`] = 0; upd[`players/${p.pid}/ok`] = 0; upd[`players/${p.pid}/cnt`] = 0; });
+  await dbReq(rk(), "PATCH", upd).catch(() => { $("hStart").disabled = false; alert("시작하지 못했습니다."); });
+}
+async function closeQuestion() {
+  if (H.closing) return; H.closing = true;
+  try {
+    const s = st(), q = curQ(), a = ansOf(s.n), ps = plist(), right = q[3];
+    const upd = {}, outNames = [], backNames = []; let o = 0, x = 0, rightCnt = 0, total = 0;
+    const wrongAlive = [];
+    ps.forEach(p => {
+      const v = a[p.pid]; if (v !== undefined) { v ? o++ : x++; total++; }
+      const ok = v === right; if (ok) rightCnt++;
+      upd[`players/${p.pid}/cnt`] = (p.cnt || 0) + (v !== undefined ? 1 : 0);
+      if (ok) upd[`players/${p.pid}/ok`] = (p.ok || 0) + 1;
+      if (s.revive) { if (p.out && ok) { upd[`players/${p.pid}/out`] = 0; backNames.push(p.n); } }
+      else if (!p.out && !ok) wrongAlive.push(p);
+    });
+    const aliveNow = ps.filter(p => !p.out);
+    const allOut = !s.revive && aliveNow.length > 0 && wrongAlive.length === aliveNow.length;
+    if (!allOut) wrongAlive.forEach(p => { upd[`players/${p.pid}/out`] = s.n + 1; outNames.push(p.n); });
+    upd[`res/q${s.n}`] = { o, x, right: rightCnt, total, outNames, backNames, allOut };
+    upd["state/phase"] = "reveal";
+    await dbReq(rk(), "PATCH", upd);
+  } catch (e) { toast("정답을 공개하지 못했습니다. 연결을 확인하세요."); }
+  H.closing = false;
+}
+async function nextQuestion(revive) {
+  const s = st(); await syncClock();
+  await dbReq(`${rk()}/state`, "PATCH", { phase: "q", n: s.n + 1, revive: !!revive, endAt: Math.round(nowS() + s.dur * 1000 + 600) }).catch(() => toast("다음 문제로 넘어가지 못했습니다."));
+}
+function confetti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const c = document.createElement("div"); c.className = "confetti"; const cols = ["#2266e0", "#e0392f", "#f4b324", "#22834f", "#ffffff"];
+  for (let i = 0; i < 70; i++) { const p = document.createElement("i"); p.style.left = Math.random() * 100 + "%"; p.style.background = cols[i % cols.length]; p.style.animationDuration = 2.5 + Math.random() * 2.5 + "s"; p.style.animationDelay = Math.random() * 1.5 + "s"; c.appendChild(p); }
+  $("fx").appendChild(c); setTimeout(() => c.remove(), 7000);
+}
+
+/* =================== 학생 =================== */
+const ME = { n: "" };
+const SV = { key: null, pick: undefined, sound: null };
+function joinView(code) {
+  NET.code = code; NET.pid = myPid(); NET.role = "student";
+  let saved = ""; try { saved = localStorage.getItem("ox-name-" + code) || ""; } catch (e) {}
+  render(`<section class="card" style="display:grid;gap:10px;border-top:10px solid var(--stage)"><span class="eyebrow">방 ${code} · OX 서바이벌 <span class="conn pill">연결 중</span></span><h2>별명을 정하세요</h2>
+    <label class="eyebrow" for="nick">번호+별명(실명 대신)</label><input id="nick" maxlength="8" placeholder="예: 7번 번개" value="${esc(saved)}">
+    <div class="actions"><button class="btn gold" id="join" type="button">입장하기</button><button class="btn ghost" id="back" type="button">처음으로</button></div><p class="note" id="joinNote"></p></section>`);
+  subscribe(code, () => { if (!mirror.state) { const n = $("joinNote"); if (n) n.textContent = "방을 찾을 수 없습니다. 방 번호를 확인하세요."; } });
+  $("back").onclick = goHome;
+  $("join").onclick = async () => {
+    const n = $("nick").value.trim().slice(0, 8);
+    if (!n) return toast("별명을 입력하세요."); if (!mirror.state) return toast("방을 찾을 수 없습니다. 방 번호를 확인하세요.");
+    if (plist().some(p => p.pid !== NET.pid && p.n === n)) return toast("같은 별명이 있습니다. 다른 별명을 쓰세요.");
+    ME.n = n; try { localStorage.setItem("ox-name-" + code, n); } catch (e) {}
+    $("join").disabled = true; SFX.q();
+    const prev = players()[NET.pid] || {}, late = st().phase && st().phase !== "lobby";
+    try { await dbReq(`${rk()}/players/${NET.pid}`, "PATCH", { n, out: prev.out ?? (late ? (st().n || 0) + 1 : 0), ok: prev.ok || 0, cnt: prev.cnt || 0 }); }
+    catch (e) { $("join").disabled = false; return toast("들어가지 못했습니다. 연결을 확인하세요."); }
+    await syncClock();
+    render(`<div id="sbar" class="sbar"></div><div id="sBody" style="display:grid;gap:12px"></div>`);
+    SV.key = null; onRoom = renderStudent; renderStudent();
+    clearInterval(TICK); TICK = setInterval(studentTick, 250);
+  };
+}
+function studentTick() {
+  const s = st(); if (s.phase !== "q") return;
+  const left = s.endAt - nowS(), tb = $("tbar"), tt = $("ttxt");
+  if (tb) { tb.style.width = Math.max(0, left / (s.dur * 1000) * 100) + "%"; tb.parentElement.classList.toggle("low", left < 3000); }
+  if (tt) tt.textContent = left > 0 ? `${Math.ceil(left / 1000)}초` : "시간 끝";
+  if (left <= 0) document.querySelectorAll(".oxb").forEach(b => b.disabled = true);
+}
+function renderStudent() {
+  const sb = $("sbar"), body = $("sBody"); if (!sb) return;
+  if (!mirror.state) { sb.hidden = true; body.innerHTML = `<section class="card"><h2>방이 닫혔습니다</h2><button class="btn" id="th" type="button">처음으로</button></section>`; $("th").onclick = goHome; return; }
+  const s = st(), me = players()[NET.pid] || { n: ME.n, out: 0, ok: 0 };
+  sb.innerHTML = `<b>${esc(me.n || ME.n)}</b><span>${me.out ? "탈락 · 계속 풀기" : "생존 중"} · 정답 ${me.ok || 0}개</span><span>생존자 ${alive().length}명</span>`;
+  const key = s.phase + ":" + s.n + ":" + s.id;
+  if (key === SV.key && s.phase !== "lobby") { if (s.phase === "q") { const a = ansOf(s.n)[NET.pid]; if (a !== undefined) markPick(a); } return; }
+  SV.key = key;
+  if (s.phase === "lobby") { body.innerHTML = `<section class="card" style="display:grid;gap:8px"><h2>잠시 기다리세요</h2><p>선생님이 시작하면 첫 문장이 나옵니다. 전자칠판의 문장을 읽고 O나 X를 누르세요.</p></section><section class="card" style="display:grid;gap:10px"><h3>게임 방법</h3>${howHTML}</section>`; return; }
+  if (s.phase === "q") {
+    const q = curQ(), canVote = s.revive ? !!me.out : true, counts = !s.revive && !me.out || s.revive && me.out;
+    body.innerHTML = `
+      <div class="status ${me.out ? "out" : "alive"}">${s.revive ? (me.out ? "🔥 패자부활 문제! 맞히면 다시 살아납니다" : "패자부활 문제입니다. 연습으로 풀어 보세요") : (me.out ? "탈락했지만 계속 풀어 점수를 모으세요" : "살아남으려면 맞혀야 합니다!")}</div>
+      <section class="stmt pop"><div class="row"><span class="eyebrow">${s.n + 1}번 · ${SUBS[q[1]]}</span><b id="ttxt" style="font-family:var(--font-display);font-size:24px">-</b></div><p class="qtext">${esc(q[2])}</p><div class="timebar"><i id="tbar" style="width:100%"></i></div></section>
+      <div class="oxbtns"><button type="button" class="oxb o" data-v="1" aria-label="O, 맞다">O</button><button type="button" class="oxb x" data-v="0" aria-label="X, 틀리다">X</button></div>
+      <p class="note" id="pickNote" style="text-align:center">${counts ? "한 번 고르면 바꿀 수 없습니다." : ""}</p>`;
+    SFX.q(); studentTick();
+    const a = ansOf(s.n)[NET.pid]; if (a !== undefined) markPick(a);
+    body.querySelectorAll(".oxb").forEach(b => b.onclick = async () => {
+      if (ansOf(s.n)[NET.pid] !== undefined || st().endAt - nowS() <= 0) return;
+      const v = b.dataset.v === "1"; markPick(v);
+      try { await dbReq(`${rk()}/ans/q${s.n}/${NET.pid}`, "PUT", v); } catch (e) { toast("답을 보내지 못했습니다. 다시 눌러 보세요."); document.querySelectorAll(".oxb").forEach(x => { x.disabled = false; x.setAttribute("aria-pressed", "false"); }); }
+    });
+    return;
+  }
+  if (s.phase === "reveal") {
+    const q = curQ(), a = ansOf(s.n)[NET.pid], r = (mirror.res || {})["q" + s.n] || {}, ok = a === q[3];
+    let head = a === undefined ? "시간 안에 고르지 못했어요" : ok ? "정답!" : "아쉬워요";
+    let sub = "";
+    if (s.revive) sub = me.out ? "다음 기회를 노리세요." : (r.backNames || []).includes(me.n) ? "부활했습니다! 다시 살아남으세요." : "";
+    else if (r.allOut) sub = "모두 틀려서 다 같이 살아남았습니다.";
+    else sub = me.out === s.n + 1 ? "이번 문제에서 탈락했습니다. 그래도 끝까지 풀며 점수를 모으세요." : me.out ? "탈락 상태 · 계속 풀기" : "살아남았습니다!";
+    (ok ? SFX.ok : SFX.bad)();
+    body.innerHTML = `<section class="result ${ok ? "good" : "bad"} pop"><b>${head}</b><span style="font-size:20px">정답은 <b style="font-size:28px">${OXT(q[3])}</b>${a !== undefined ? ` · 내 답 ${OXT(a)}` : ""}</span><span>${sub}</span></section>
+      <section class="card" style="display:grid;gap:6px"><span class="eyebrow">${esc(q[2])}</span><div class="explain">${esc(q[4])}</div></section>`;
+    return;
+  }
+  if (s.phase === "end") {
+    const win = !me.out;
+    if (win) SFX.win();
+    body.innerHTML = `<section class="result ${win ? "good" : "bad"} pop"><b>${win ? "👑 최후의 생존자!" : "게임 끝"}</b><span style="font-size:20px">맞힌 문장 ${me.ok || 0}개 / 푼 문장 ${me.cnt || 0}개</span></section>
+      <section class="card" style="display:grid;gap:6px"><h3>최후의 생존자</h3><p>${alive().map(p => esc(p.n)).join(", ") || "-"}</p></section>`;
+  }
+}
+function markPick(v) { document.querySelectorAll(".oxb").forEach(b => { const on = (b.dataset.v === "1") === v; b.setAttribute("aria-pressed", on ? "true" : "false"); b.disabled = true; }); const n = $("pickNote"); if (n) n.textContent = `${OXT(v)}를 골랐습니다. 정답 공개를 기다리세요.`; }
+
+/* =================== 혼자 연습 =================== */
+const P = { units: [7], order: [], n: 0, ok: 0, wrong: [] };
+function practiceSetup() {
+  NET.role = "practice"; if (es) { es.close(); es = null; } clearInterval(TICK);
+  render(`<section class="card" style="display:grid;gap:12px;border-top:10px solid var(--stage)"><h2>혼자 연습하기</h2><p>단원을 고르면 문장이 하나씩 나옵니다. 시간 제한 없이 풀고 해설을 바로 확인합니다.</p>
+    <div class="chips" id="pu">${Object.keys(UNITS).map(u => `<button type="button" class="chip" data-u="${u}" aria-pressed="${P.units.includes(+u)}">${UNITS[u]}</button>`).join("")}</div>
+    <div class="actions"><button class="btn gold" id="pgo" type="button">연습 시작</button><button class="btn ghost" id="pback" type="button">처음으로</button></div></section>`);
+  document.querySelectorAll("#pu [data-u]").forEach(b => b.onclick = () => { const u = +b.dataset.u; P.units = P.units.includes(u) ? P.units.filter(x => x !== u) : [...P.units, u]; if (!P.units.length) P.units = [u]; practiceSetup(); });
+  $("pback").onclick = home;
+  $("pgo").onclick = () => { P.order = pickOrder(P.units, 999); P.n = 0; P.ok = 0; P.wrong = []; practiceQ(); };
+}
+function practiceQ() {
+  if (P.n >= P.order.length) return practiceEnd();
+  const q = OB[P.order[P.n]];
+  render(`<div class="sbar"><b>혼자 연습</b><span>${P.n + 1} / ${P.order.length}</span><span>정답 ${P.ok}개</span></div>
+    <section class="stmt pop"><span class="eyebrow">${UNITS[q[0]]} · ${SUBS[q[1]]}</span><p class="qtext">${esc(q[2])}</p></section>
+    <div class="oxbtns"><button type="button" class="oxb o" data-v="1">O</button><button type="button" class="oxb x" data-v="0">X</button></div><div id="pres"></div>
+    <div class="actions"><button class="btn ghost" id="pstop" type="button">그만하고 결과 보기</button></div>`);
+  $("pstop").onclick = practiceEnd;
+  document.querySelectorAll(".oxb").forEach(b => b.onclick = () => {
+    const v = b.dataset.v === "1", ok = v === q[3]; markPick(v); if (ok) { P.ok++; SFX.ok(); } else { P.wrong.push(P.order[P.n]); SFX.bad(); }
+    $("pres").innerHTML = `<section class="result ${ok ? "good" : "bad"} pop"><b>${ok ? "정답!" : "아쉬워요"}</b><span>정답은 <b>${OXT(q[3])}</b></span><div class="explain">${esc(q[4])}</div><div class="actions" style="justify-content:center"><button class="btn" id="pnext" type="button">다음 문장</button></div></section>`;
+    $("pnext").onclick = () => { P.n++; practiceQ(); }; $("pnext").focus();
+  });
+}
+function practiceEnd() {
+  const done = Math.min(P.n + (document.querySelector("#pres .result") ? 1 : 0), P.order.length);
+  render(`<section class="card" style="display:grid;gap:10px"><h2>연습 결과 · ${P.ok} / ${done}</h2>${P.wrong.length ? `<h3>틀린 문장 다시 보기</h3><ol class="rate">${P.wrong.map((i, k) => `<li style="grid-template-columns:30px 1fr"><b>${k + 1}</b><span>${esc(OB[i][2])} <b>(${OXT(OB[i][3])})</b><br><span class="note">${esc(OB[i][4])}</span></span></li>`).join("")}</ol>` : `<p>모두 맞혔습니다!</p>`}
+    <div class="actions"><button class="btn gold" id="pa" type="button">다시 연습하기</button><button class="btn ghost" id="ph" type="button">처음으로</button></div></section>`);
+  $("pa").onclick = practiceSetup; $("ph").onclick = home;
+}
+
+(function boot() { const hc = params.get("host"); if (hc && /^\d{4}$/.test(hc)) return openHost(hc); home(); })();
+</script>
+</body>
+</html>
