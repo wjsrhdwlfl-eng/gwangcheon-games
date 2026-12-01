@@ -465,6 +465,8 @@ function subscribe(code, cb) {
   es.onopen = () => setConn(true); es.onerror = () => setConn(false);
 }
 function applyAt(path, data, merge) {
+  /* 여러 경로를 한 번에 고친 알림은 키가 "players/a/ok"처럼 경로로 온다. 키마다 풀어서 반영한다. */
+  if (merge) { if (data && typeof data === "object") for (const k in data) applyAt(path + "/" + k, data[k], false); return; }
   const parts = path.split("/").filter(Boolean);
   if (!parts.length) { if (!merge) { mirror = data && typeof data === "object" ? data : {}; return; } for (const k in data) { if (data[k] === null) delete mirror[k]; else mirror[k] = data[k]; } return; }
   let o = mirror;
